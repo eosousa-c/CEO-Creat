@@ -1,0 +1,26 @@
+{
+  "id": "/",
+  "name": "KomaFolio",
+  "short_name": "KomaFolio",
+  "description": "Plataforma moderna e luminosa para leitura e publicação de Mangás, Webtoons e Novels organizados por volumes.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FAF8FF",
+  "theme_color": "#B11C43",
+  "icons": [
+    {
+      "src": "/assets/aistudio/image_65b78ab0.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/aistudio/image_65b78ab0.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

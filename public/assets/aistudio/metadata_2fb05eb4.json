@@ -1,0 +1,6 @@
+{
+  "name": "KomaFolio",
+  "description": "Plataforma moderna e luminosa para leitura e publicação de Mangás, Webtoons e Novels organizados por volumes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

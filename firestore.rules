@@ -1,0 +1,749 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isRootAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'ofsousa02@gmail.com';
+    }
+
+    function isDelegatedPublisher() {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Only root admin (ofsousa02@gmail.com) holds global admin/moderation/edit/delete powers
+    function isAdmin() {
+      return isRootAdmin();
+    }
+
+    // Validation Blueprint: AdminGrant
+    function isValidAdminGrant(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'grantedByEmail', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'grantedByEmail', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.grantedByEmail is string && data.grantedByEmail == 'ofsousa02@gmail.com'
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: User (Private PII)
+    function isValidUser(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'role', 'onboardingCompleted',
+          'subscriptionTier', 'subscriptionStatus', 'storageUsedBytes',
+          'monthlyUploadsCount', 'darkMode', 'notificationsEnabled',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoUrl', 'bio', 'originLocation',
+          'currentLocation', 'role', 'favoriteGenres', 'followedBookIds',
+          'onboardingCompleted', 'subscriptionTier', 'subscriptionStatus',
+          'trialEndsAt', 'storageUsedBytes', 'monthlyUploadsCount',
+          'darkMode', 'notificationsEnabled', 'suspended', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 1000))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 400))
+        && (!('originLocation' in data) || (data.originLocation is string && data.originLocation.size() <= 100))
+        && (!('currentLocation' in data) || (data.currentLocation is string && data.currentLocation.size() <= 100))
+        && data.role in ['leitor', 'autor']
+        && (!('favoriteGenres' in data) || (
+          data.favoriteGenres is list && data.favoriteGenres.size() <= 15 &&
+          (data.favoriteGenres.size() == 0 || (data.favoriteGenres[0] is string && data.favoriteGenres[0].size() <= 60))
+        ))
+        && (!('followedBookIds' in data) || (
+          data.followedBookIds is list && data.followedBookIds.size() <= 200 &&
+          (data.followedBookIds.size() == 0 || (data.followedBookIds[0] is string && data.followedBookIds[0].size() <= 128))
+        ))
+        && data.onboardingCompleted is bool
+        && data.subscriptionTier in ['free', 'trial', 'premium']
+        && data.subscriptionStatus in ['active', 'trialing', 'past_due', 'canceled', 'incomplete']
+        && (!('trialEndsAt' in data) || (data.trialEndsAt is string && data.trialEndsAt.size() <= 64))
+        && data.storageUsedBytes is number && data.storageUsedBytes >= 0 && data.storageUsedBytes <= 107374182400
+        && data.monthlyUploadsCount is number && data.monthlyUploadsCount >= 0 && data.monthlyUploadsCount <= 100000
+        && data.darkMode is bool
+        && data.notificationsEnabled is bool
+        && (!('suspended' in data) || data.suspended is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: PublicProfile
+    function isValidPublicProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'photoUrl', 'bio', 'originLocation',
+          'currentLocation', 'role', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 1000))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 400))
+        && (!('originLocation' in data) || (data.originLocation is string && data.originLocation.size() <= 100))
+        && (!('currentLocation' in data) || (data.currentLocation is string && data.currentLocation.size() <= 100))
+        && data.role in ['leitor', 'autor']
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Book
+    function isValidBook(data) {
+      return data.keys().hasAll([
+          'bookId', 'authorId', 'title', 'authorName', 'synopsis', 'genres',
+          'bookStatus', 'moderationStatus', 'isAdminAuthor', 'scheduleFrequency',
+          'schedulePaused', 'totalChapters', 'totalVolumes', 'readsCount',
+          'earlyAccess', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'bookId', 'authorId', 'title', 'authorName', 'translatorName', 'synopsis', 'coverUrl',
+          'workType', 'genres', 'customTags', 'bookStatus', 'moderationStatus',
+          'suspensionReason', 'isAdminAuthor', 'scheduleFrequency',
+          'schedulePaused', 'totalChapters', 'totalVolumes', 'readsCount',
+          'earlyAccess', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.bookId)
+        && isValidId(data.authorId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 100
+        && (!('translatorName' in data) || (data.translatorName is string && data.translatorName.size() <= 100))
+        && data.synopsis is string && data.synopsis.size() >= 10 && data.synopsis.size() <= 2000
+        && (!('coverUrl' in data) || (data.coverUrl is string && data.coverUrl.size() <= 400000))
+        && (!('workType' in data) || data.workType in ['livro', 'manga', 'manhwa', 'webtoon', 'hq', 'novel', 'novelchat'])
+        && data.genres is list && data.genres.size() >= 1 && data.genres.size() <= 15
+        && data.genres[0] is string && data.genres[0].size() >= 2 && data.genres[0].size() <= 60
+        && (!('customTags' in data) || (
+          data.customTags is list && data.customTags.size() <= 15 &&
+          (data.customTags.size() == 0 || (data.customTags[0] is string && data.customTags[0].size() <= 60))
+        ))
+        && data.bookStatus in ['completa', 'em_andamento']
+        && data.moderationStatus in ['aprovado', 'pendente', 'suspenso']
+        && (!('suspensionReason' in data) || (data.suspensionReason is string && data.suspensionReason.size() <= 300))
+        && data.isAdminAuthor is bool
+        && data.scheduleFrequency in ['manual', 'diaria', 'dia_sim_dia_nao', 'semanal', 'quinzenal']
+        && data.schedulePaused is bool
+        && data.totalChapters is number && data.totalChapters >= 0 && data.totalChapters <= 5000
+        && data.totalVolumes is number && data.totalVolumes >= 0 && data.totalVolumes <= 500
+        && data.readsCount is number && data.readsCount >= 0 && data.readsCount <= 100000000
+        && data.earlyAccess is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Chapter
+    function isValidChapter(data) {
+      return data.keys().hasAll([
+          'chapterId', 'bookId', 'authorId', 'chapterNumber', 'title',
+          'fileName', 'fileSizeBytes', 'pageCount', 'readingMode',
+          'publishStatus', 'notifyFollowers', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'chapterId', 'bookId', 'authorId', 'chapterNumber', 'title',
+          'pdfUrl', 'imageUrls', 'fileName', 'fileSizeBytes', 'pageCount', 'readingMode',
+          'readingDirection', 'publishStatus', 'scheduledAt', 'notifyFollowers',
+          'sampleText', 'chatMessages', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.chapterId)
+        && isValidId(data.bookId)
+        && isValidId(data.authorId)
+        && data.chapterNumber is number && data.chapterNumber >= 1 && data.chapterNumber <= 5000
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && (!('pdfUrl' in data) || (data.pdfUrl is string && data.pdfUrl.size() <= 1000))
+        && (!('imageUrls' in data) || (
+          data.imageUrls is list && data.imageUrls.size() <= 150 &&
+          (data.imageUrls.size() == 0 || (data.imageUrls[0] is string && data.imageUrls[0].size() <= 1000))
+        ))
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180
+        && data.fileSizeBytes is number && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 2147483648
+        && data.pageCount is number && data.pageCount >= 1 && data.pageCount <= 5000
+        && data.readingMode in ['pagina', 'rolagem']
+        && (!('readingDirection' in data) || data.readingDirection in ['ltr', 'rtl', 'vertical'])
+        && data.publishStatus in ['agendado', 'publicado', 'falhou', 'pausado']
+        && (!('scheduledAt' in data) || (data.scheduledAt is string && data.scheduledAt.size() <= 64))
+        && data.notifyFollowers is bool
+        && (!('sampleText' in data) || (data.sampleText is string && data.sampleText.size() <= 120000))
+        && (!('chatMessages' in data) || (
+          data.chatMessages is list && data.chatMessages.size() <= 250 &&
+          (data.chatMessages.size() == 0 || data.chatMessages[0] is map)
+        ))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Volume
+    function isValidVolume(data) {
+      return data.keys().hasAll([
+          'volumeId', 'bookId', 'authorId', 'volumeNumber', 'title',
+          'fileName', 'fileSizeBytes', 'pageCount', 'readingMode',
+          'publishStatus', 'notifyFollowers', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'volumeId', 'bookId', 'authorId', 'volumeNumber', 'title',
+          'coverUrl', 'pdfUrl', 'imageUrls', 'fileName', 'fileSizeBytes', 'pageCount',
+          'includedChapters', 'readingMode', 'readingDirection', 'publishStatus',
+          'scheduledAt', 'notifyFollowers', 'sampleText', 'chatMessages',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.volumeId)
+        && isValidId(data.bookId)
+        && isValidId(data.authorId)
+        && data.volumeNumber is number && data.volumeNumber >= 1 && data.volumeNumber <= 500
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && (!('coverUrl' in data) || (data.coverUrl is string && data.coverUrl.size() <= 400000))
+        && (!('pdfUrl' in data) || (data.pdfUrl is string && data.pdfUrl.size() <= 1000))
+        && (!('imageUrls' in data) || (
+          data.imageUrls is list && data.imageUrls.size() <= 150 &&
+          (data.imageUrls.size() == 0 || (data.imageUrls[0] is string && data.imageUrls[0].size() <= 1000))
+        ))
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180
+        && data.fileSizeBytes is number && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 2147483648
+        && data.pageCount is number && data.pageCount >= 1 && data.pageCount <= 5000
+        && (!('includedChapters' in data) || (data.includedChapters is string && data.includedChapters.size() <= 120))
+        && data.readingMode in ['pagina', 'rolagem']
+        && (!('readingDirection' in data) || data.readingDirection in ['ltr', 'rtl', 'vertical'])
+        && data.publishStatus in ['agendado', 'publicado', 'falhou', 'pausado']
+        && (!('scheduledAt' in data) || (data.scheduledAt is string && data.scheduledAt.size() <= 64))
+        && data.notifyFollowers is bool
+        && (!('sampleText' in data) || (data.sampleText is string && data.sampleText.size() <= 120000))
+        && (!('chatMessages' in data) || (
+          data.chatMessages is list && data.chatMessages.size() <= 250 &&
+          (data.chatMessages.size() == 0 || data.chatMessages[0] is map)
+        ))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: BookComment
+    function isValidBookComment(data) {
+      return data.keys().hasAll(['commentId', 'bookId', 'userId', 'authorName', 'text', 'likesCount', 'createdAt'])
+        && data.keys().hasOnly([
+          'commentId', 'bookId', 'userId', 'authorName', 'authorPhotoUrl',
+          'authorOrigin', 'authorLocation', 'parentCommentId', 'replyToAuthorName',
+          'unitId', 'unitTitle', 'text', 'likesCount', 'likedBy', 'createdAt'
+        ])
+        && isValidId(data.commentId)
+        && isValidId(data.bookId)
+        && isValidId(data.userId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && (!('authorPhotoUrl' in data) || (data.authorPhotoUrl is string && data.authorPhotoUrl.size() <= 1000))
+        && (!('authorOrigin' in data) || (data.authorOrigin is string && data.authorOrigin.size() <= 100))
+        && (!('authorLocation' in data) || (data.authorLocation is string && data.authorLocation.size() <= 100))
+        && (!('parentCommentId' in data) || isValidId(data.parentCommentId))
+        && (!('replyToAuthorName' in data) || (data.replyToAuthorName is string && data.replyToAuthorName.size() >= 1 && data.replyToAuthorName.size() <= 80))
+        && (!('unitId' in data) || isValidId(data.unitId))
+        && (!('unitTitle' in data) || (data.unitTitle is string && data.unitTitle.size() >= 1 && data.unitTitle.size() <= 140))
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 1000
+        && data.likesCount is number && data.likesCount >= 0 && data.likesCount <= 1000000
+        && (!('likedBy' in data) || (
+          data.likedBy is list && data.likedBy.size() <= 200 &&
+          (data.likedBy.size() == 0 || (data.likedBy[0] is string && data.likedBy[0].size() <= 128))
+        ))
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: CommunityMessage
+    function isValidCommunityMessage(data) {
+      return data.keys().hasAll(['messageId', 'channel', 'userId', 'authorName', 'authorRole', 'text', 'createdAt'])
+        && data.keys().hasOnly([
+          'messageId', 'channel', 'userId', 'authorName', 'authorPhotoUrl',
+          'authorRole', 'authorOrigin', 'authorLocation', 'text', 'createdAt'
+        ])
+        && isValidId(data.messageId)
+        && data.channel in ['geral', 'recomendacoes', 'mangas_hqs', 'novelchat', 'criadores']
+        && isValidId(data.userId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && (!('authorPhotoUrl' in data) || (data.authorPhotoUrl is string && data.authorPhotoUrl.size() <= 1000))
+        && data.authorRole in ['leitor', 'autor', 'admin']
+        && (!('authorOrigin' in data) || (data.authorOrigin is string && data.authorOrigin.size() <= 100))
+        && (!('authorLocation' in data) || (data.authorLocation is string && data.authorLocation.size() <= 100))
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 600
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: ReadProgress
+    function isValidReadProgress(data) {
+      return data.keys().hasAll([
+          'userId', 'bookId', 'title', 'currentPage', 'totalPages',
+          'percent', 'scrollOffset', 'favorite', 'lastReadAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'bookId', 'title', 'chapterId', 'volumeId', 'unitLabel',
+          'currentPage', 'totalPages', 'percent', 'scrollOffset', 'favorite',
+          'bookmarks', 'completedUnitIds', 'lastReadAt'
+        ])
+        && isValidId(data.userId)
+        && isValidId(data.bookId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && (!('chapterId' in data) || (data.chapterId is string && data.chapterId.size() <= 128))
+        && (!('volumeId' in data) || (data.volumeId is string && data.volumeId.size() <= 128))
+        && (!('unitLabel' in data) || (data.unitLabel is string && data.unitLabel.size() <= 120))
+        && data.currentPage is number && data.currentPage >= 1 && data.currentPage <= 5000
+        && data.totalPages is number && data.totalPages >= 1 && data.totalPages <= 5000
+        && data.percent is number && data.percent >= 0 && data.percent <= 100
+        && data.scrollOffset is number && data.scrollOffset >= 0 && data.scrollOffset <= 1000000
+        && data.favorite is bool
+        && (!('bookmarks' in data) || (
+          data.bookmarks is list && data.bookmarks.size() <= 30 &&
+          (data.bookmarks.size() == 0 || (data.bookmarks[0] is string && data.bookmarks[0].size() <= 160))
+        ))
+        && (!('completedUnitIds' in data) || (
+          data.completedUnitIds is list && data.completedUnitIds.size() <= 200 &&
+          (data.completedUnitIds.size() == 0 || (data.completedUnitIds[0] is string && data.completedUnitIds[0].size() <= 128))
+        ))
+        && data.lastReadAt is timestamp;
+    }
+
+    // Validation Blueprint: Notification
+    function isValidNotification(data) {
+      return data.keys().hasAll(['userId', 'type', 'title', 'message', 'read', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'type', 'title', 'message', 'read', 'createdAt'])
+        && isValidId(data.userId)
+        && data.type in ['publicacao', 'moderacao', 'assinatura', 'agendamento']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 400
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: Report
+    function isValidReport(data) {
+      return data.keys().hasAll(['reportId', 'bookId', 'bookTitle', 'reporterId', 'reason', 'status', 'createdAt'])
+        && data.keys().hasOnly(['reportId', 'bookId', 'bookTitle', 'reporterId', 'reason', 'status', 'createdAt'])
+        && isValidId(data.reportId)
+        && isValidId(data.bookId)
+        && data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 140
+        && isValidId(data.reporterId)
+        && data.reason is string && data.reason.size() >= 5 && data.reason.size() <= 400
+        && data.status in ['aberta', 'resolvida']
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: AdminLog
+    function isValidAdminLog(data) {
+      return data.keys().hasAll(['logId', 'adminId', 'adminEmail', 'action', 'target', 'createdAt'])
+        && data.keys().hasOnly(['logId', 'adminId', 'adminEmail', 'action', 'target', 'createdAt'])
+        && isValidId(data.logId)
+        && isValidId(data.adminId)
+        && data.adminEmail is string && data.adminEmail.size() >= 3 && data.adminEmail.size() <= 160
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 120
+        && data.target is string && data.target.size() >= 1 && data.target.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: GenreCatalog
+    function isValidGenre(data) {
+      return data.keys().hasAll(['genreId', 'name', 'active', 'createdAt'])
+        && data.keys().hasOnly(['genreId', 'name', 'active', 'createdAt'])
+        && isValidId(data.genreId)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 60
+        && data.active is bool
+        && data.createdAt is timestamp;
+    }
+
+    // Admins Registry (Root admin ofsousa02@gmail.com can grant/revoke free-publishing privileges)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isRootAdmin());
+      allow list: if isRootAdmin();
+
+      allow create: if isRootAdmin()
+        && isValidId(adminId)
+        && isValidAdminGrant(incoming())
+        && incoming().uid == adminId
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isRootAdmin() && isValidId(adminId);
+    }
+
+    // Users Collection (PII Isolated)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUser(incoming())
+        && incoming().uid == userId
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().uid == userId
+        && (
+          ('email' in existing() && incoming().email == existing().email) ||
+          (!('email' in existing()) && isOwner(userId) && incoming().email == request.auth.token.email)
+        )
+        && (
+          ('createdAt' in existing() && incoming().createdAt == existing().createdAt) ||
+          (!('createdAt' in existing()) && incoming().createdAt == request.time)
+        )
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().get('suspended', false) == existing().get('suspended', false)
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'displayName', 'photoUrl', 'bio', 'originLocation', 'currentLocation',
+                'role', 'favoriteGenres', 'followedBookIds', 'onboardingCompleted',
+                'subscriptionTier', 'subscriptionStatus', 'trialEndsAt',
+                'storageUsedBytes', 'monthlyUploadsCount', 'darkMode',
+                'notificationsEnabled', 'updatedAt'
+              ]) ||
+              !existing().keys().hasAll([
+                'uid', 'displayName', 'email', 'role', 'onboardingCompleted',
+                'subscriptionTier', 'subscriptionStatus', 'storageUsedBytes',
+                'monthlyUploadsCount', 'darkMode', 'notificationsEnabled', 'createdAt'
+              ]) ||
+              !existing().keys().hasOnly([
+                'uid', 'displayName', 'email', 'photoUrl', 'bio', 'originLocation',
+                'currentLocation', 'role', 'favoriteGenres', 'followedBookIds',
+                'onboardingCompleted', 'subscriptionTier', 'subscriptionStatus',
+                'trialEndsAt', 'storageUsedBytes', 'monthlyUploadsCount', 'darkMode',
+                'notificationsEnabled', 'suspended', 'createdAt', 'updatedAt'
+              ])
+            )
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // Automatic Reading Progress Subcollection
+      match /readProgress/{bookId} {
+        allow get: if isValidId(userId) && isValidId(bookId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(bookId)
+          && isOwner(userId)
+          && isValidReadProgress(incoming())
+          && incoming().userId == userId
+          && incoming().bookId == bookId
+          && incoming().lastReadAt == request.time
+          && exists(/databases/$(database)/documents/books/$(bookId));
+
+        allow update: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(bookId)
+          && isOwner(userId)
+          && isValidReadProgress(incoming())
+          && incoming().userId == existing().userId
+          && incoming().bookId == existing().bookId
+          && incoming().lastReadAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'chapterId', 'volumeId', 'unitLabel', 'currentPage',
+            'totalPages', 'percent', 'scrollOffset', 'favorite', 'bookmarks',
+            'completedUnitIds', 'lastReadAt'
+          ]);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(bookId) && isOwner(userId);
+      }
+
+      // User Notifications Subcollection
+      match /notifications/{notificationId} {
+        allow get: if isValidId(userId) && isValidId(notificationId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(notificationId)
+          && (isOwner(userId) || isAdmin())
+          && isValidNotification(incoming())
+          && incoming().userId == userId
+          && incoming().createdAt == request.time;
+
+        allow update: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(notificationId)
+          && isOwner(userId)
+          && isValidNotification(incoming())
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(notificationId) && isOwner(userId);
+      }
+    }
+
+    // Public Profiles (No PII)
+    match /publicProfiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && resource.data.uid is string;
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidPublicProfile(incoming())
+        && incoming().uid == userId
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidPublicProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'photoUrl', 'bio', 'originLocation',
+          'currentLocation', 'role', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Books Catalog
+    match /books/{bookId} {
+      allow get: if isSignedIn() && isValidId(bookId);
+      allow list: if isSignedIn() && (
+        resource.data.moderationStatus == 'aprovado' ||
+        resource.data.authorId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn()
+        && isValidId(bookId)
+        && isValidBook(incoming())
+        && incoming().bookId == bookId
+        && incoming().authorId == request.auth.uid
+        && incoming().isAdminAuthor == (isRootAdmin() || isDelegatedPublisher())
+        && (isRootAdmin() || incoming().moderationStatus == 'pendente' || incoming().moderationStatus == 'aprovado')
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(bookId)
+        && isValidBook(incoming())
+        && incoming().bookId == existing().bookId
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().authorId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'authorName', 'translatorName', 'synopsis', 'coverUrl', 'workType',
+            'genres', 'customTags', 'bookStatus', 'scheduleFrequency', 'schedulePaused',
+            'totalChapters', 'totalVolumes', 'earlyAccess', 'updatedAt'
+          ])) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['readsCount', 'updatedAt']) &&
+            incoming().readsCount == existing().readsCount + 1
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(bookId) && (existing().authorId == request.auth.uid || isAdmin());
+
+      // Chapters Subcollection
+      match /chapters/{chapterId} {
+        allow get: if isSignedIn() && isValidId(bookId) && isValidId(chapterId);
+        allow list: if isSignedIn() && resource.data.bookId == bookId;
+
+        allow create: if isSignedIn()
+          && isValidId(bookId)
+          && isValidId(chapterId)
+          && isValidChapter(incoming())
+          && incoming().bookId == bookId
+          && incoming().chapterId == chapterId
+          && incoming().authorId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/books/$(bookId)).data.authorId == request.auth.uid;
+
+        allow update: if isSignedIn()
+          && isValidId(bookId)
+          && isValidId(chapterId)
+          && isValidChapter(incoming())
+          && incoming().bookId == existing().bookId
+          && incoming().chapterId == existing().chapterId
+          && incoming().authorId == existing().authorId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (existing().authorId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
+              'chapterNumber', 'title', 'pdfUrl', 'imageUrls', 'fileName', 'fileSizeBytes',
+              'pageCount', 'readingMode', 'readingDirection', 'publishStatus', 'scheduledAt',
+              'notifyFollowers', 'sampleText', 'chatMessages', 'updatedAt'
+            ]))
+          );
+
+        allow delete: if isSignedIn() && isValidId(bookId) && isValidId(chapterId) && (existing().authorId == request.auth.uid || isAdmin());
+      }
+
+      // Volumes Subcollection
+      match /volumes/{volumeId} {
+        allow get: if isSignedIn() && isValidId(bookId) && isValidId(volumeId);
+        allow list: if isSignedIn() && resource.data.bookId == bookId;
+
+        allow create: if isSignedIn()
+          && isValidId(bookId)
+          && isValidId(volumeId)
+          && isValidVolume(incoming())
+          && incoming().bookId == bookId
+          && incoming().volumeId == volumeId
+          && incoming().authorId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/books/$(bookId)).data.authorId == request.auth.uid;
+
+        allow update: if isSignedIn()
+          && isValidId(bookId)
+          && isValidId(volumeId)
+          && isValidVolume(incoming())
+          && incoming().bookId == existing().bookId
+          && incoming().volumeId == existing().volumeId
+          && incoming().authorId == existing().authorId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (existing().authorId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
+              'volumeNumber', 'title', 'coverUrl', 'pdfUrl', 'imageUrls', 'fileName',
+              'fileSizeBytes', 'pageCount', 'includedChapters', 'readingMode',
+              'readingDirection', 'publishStatus', 'scheduledAt', 'notifyFollowers',
+              'sampleText', 'chatMessages', 'updatedAt'
+            ]))
+          );
+
+        allow delete: if isSignedIn() && isValidId(bookId) && isValidId(volumeId) && (existing().authorId == request.auth.uid || isAdmin());
+      }
+
+      // Public Work Comments Subcollection
+      match /comments/{commentId} {
+        allow get: if isSignedIn() && isValidId(bookId) && isValidId(commentId);
+        allow list: if isSignedIn() && resource.data.bookId == bookId;
+
+        allow create: if isSignedIn()
+          && isValidId(bookId)
+          && isValidId(commentId)
+          && isValidBookComment(incoming())
+          && incoming().bookId == bookId
+          && incoming().commentId == commentId
+          && incoming().userId == request.auth.uid
+          && incoming().likesCount == 0
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/books/$(bookId));
+
+        allow update: if isSignedIn()
+          && isValidId(bookId)
+          && isValidId(commentId)
+          && isValidBookComment(incoming())
+          && incoming().bookId == existing().bookId
+          && incoming().commentId == existing().commentId
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'likedBy']);
+
+        allow delete: if isSignedIn() && isValidId(bookId) && isValidId(commentId) && (existing().userId == request.auth.uid || isAdmin());
+      }
+    }
+
+    // Public Community Server Rooms (No 1-on-1 DMs)
+    match /communityMessages/{messageId} {
+      allow get: if isSignedIn() && isValidId(messageId);
+      allow list: if isSignedIn() && resource.data.channel in ['geral', 'recomendacoes', 'mangas_hqs', 'novelchat', 'criadores'];
+
+      allow create: if isSignedIn()
+        && isValidId(messageId)
+        && isValidCommunityMessage(incoming())
+        && incoming().messageId == messageId
+        && incoming().userId == request.auth.uid
+        && (incoming().authorRole in ['leitor', 'autor'] || isAdmin())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(messageId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Moderation Reports
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidId(reportId)
+        && isValidReport(incoming())
+        && incoming().reportId == reportId
+        && incoming().reporterId == request.auth.uid
+        && incoming().status == 'aberta'
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/books/$(incoming().bookId));
+
+      allow update: if isAdmin()
+        && isValidId(reportId)
+        && isValidReport(incoming())
+        && incoming().reportId == existing().reportId
+        && incoming().bookId == existing().bookId
+        && incoming().reporterId == existing().reporterId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+
+    // Admin Logs
+    match /adminLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(logId)
+        && isValidAdminLog(incoming())
+        && incoming().logId == logId
+        && incoming().adminId == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // Genres Catalog
+    match /genres/{genreId} {
+      allow get: if isSignedIn() && isValidId(genreId);
+      allow list: if isSignedIn() && resource.data.active == true;
+
+      allow create, update: if isSignedIn()
+        && isValidId(genreId)
+        && isValidGenre(incoming())
+        && incoming().genreId == genreId
+        && incoming().createdAt == request.time;
+
+      allow delete: if isAdmin() && isValidId(genreId);
+    }
+  }
+}

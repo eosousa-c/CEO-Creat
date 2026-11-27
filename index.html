@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>KomaFolio — Livros, Mangás, Webtoons, HQs e NovelChat</title>
+    <meta name="description" content="Plataforma brasileira 100% gratuita para ler e publicar Livros, Mangás, Manhwas, Webtoons, HQs e NovelChat com estante organizada por volumes e servidor da comunidade." />
+    <meta property="og:title" content="KomaFolio — Livros, Mangás, Webtoons, HQs e NovelChat" />
+    <meta property="og:description" content="Plataforma brasileira 100% gratuita para ler e publicar Livros, Mangás, Manhwas, Webtoons, HQs e NovelChat com estante organizada por volumes e servidor da comunidade." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/assets/aistudio/image_65b78ab0.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="/assets/aistudio/image_65b78ab0.png" />
+    <meta name="theme-color" content="#FAF8FF" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0B0F17" media="(prefers-color-scheme: dark)" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="KomaFolio" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="/assets/aistudio/image_65b78ab0.png" />
+    <link rel="apple-touch-icon" href="/assets/aistudio/image_65b78ab0.png" />
+    <link rel="preload" as="image" href="/assets/aistudio/image_65b78ab0.png" />
+    <script>
+      window.__POCKET_SPLASH_START__ = Date.now();
+      (function () {
+        try {
+          var savedDark = localStorage.getItem('pocket_story_dark_mode');
+          var isDark =
+            savedDark === 'true' ||
+            (savedDark === null &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (isDark) {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <style>
+      #pocket-boot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 100dvh;
+        padding: max(24px, env(safe-area-inset-top)) 24px max(32px, env(safe-area-inset-bottom));
+        background-color: #faf8ff;
+        color: #1e2028;
+        font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+      }
+      html.dark #pocket-boot-splash {
+        background-color: #0b0f17;
+        color: #f8fafc;
+      }
+      #pocket-boot-splash .pocket-boot-logo {
+        width: clamp(92px, 24vw, 132px);
+        height: clamp(92px, 24vw, 132px);
+        border-radius: 26%;
+        object-fit: cover;
+        box-shadow: 0 18px 42px rgba(30, 32, 40, 0.12);
+      }
+      #pocket-boot-splash .pocket-boot-footer {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        text-align: center;
+      }
+      #pocket-boot-splash .pocket-boot-from {
+        font-size: 11px;
+        font-weight: 500;
+        color: #7c758d;
+        letter-spacing: 0.04em;
+      }
+      #pocket-boot-splash .pocket-boot-brand {
+        font-size: 19px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      #pocket-boot-splash .pocket-boot-brand span {
+        color: #b11c43;
+      }
+    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet" />
+  </head>
+  <body class="bg-[#FAF8FF] text-[#1E2028] dark:bg-[#0B0F17] dark:text-slate-100 antialiased selection:bg-[#FFF0F3] selection:text-[#B11C43]">
+    <div id="pocket-boot-splash" aria-hidden="true">
+      <div style="height: 44px;"></div>
+      <img
+        src="/assets/aistudio/image_65b78ab0.png"
+        alt="KomaFolio"
+        class="pocket-boot-logo"
+      />
+      <div class="pocket-boot-footer">
+        <span class="pocket-boot-from">Mangás, Webtoons &amp; Novels</span>
+        <span class="pocket-boot-brand">Koma<span>Folio</span></span>
+      </div>
+    </div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

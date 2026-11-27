@@ -1,0 +1,320 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Private user account profile, role, bio, locations, onboarding status, and access state.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "photoUrl": { "type": "string", "maxLength": 1000 },
+        "bio": { "type": "string", "maxLength": 400 },
+        "originLocation": { "type": "string", "maxLength": 100 },
+        "currentLocation": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "enum": ["leitor", "autor"] },
+        "favoriteGenres": { "type": "array" },
+        "followedBookIds": { "type": "array" },
+        "onboardingCompleted": { "type": "boolean" },
+        "subscriptionTier": { "type": "string", "enum": ["free", "trial", "premium"] },
+        "subscriptionStatus": { "type": "string", "enum": ["active", "trialing", "past_due", "canceled", "incomplete"] },
+        "trialEndsAt": { "type": "string", "maxLength": 64 },
+        "storageUsedBytes": { "type": "number" },
+        "monthlyUploadsCount": { "type": "number" },
+        "darkMode": { "type": "boolean" },
+        "notificationsEnabled": { "type": "boolean" },
+        "suspended": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "onboardingCompleted", "subscriptionTier", "subscriptionStatus", "storageUsedBytes", "monthlyUploadsCount", "darkMode", "notificationsEnabled", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Public author/reader card without PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "photoUrl": { "type": "string", "maxLength": 1000 },
+        "bio": { "type": "string", "maxLength": 400 },
+        "originLocation": { "type": "string", "maxLength": 100 },
+        "currentLocation": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "enum": ["leitor", "autor"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "updatedAt"]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Delegated free-publishing privilege assigned exclusively by ofsousa02@gmail.com (allows free publishing only).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "grantedByEmail": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "grantedByEmail", "createdAt"]
+    },
+    "Book": {
+      "title": "Book",
+      "description": "Catalog record supporting books, mangas, manhwas, webtoons, HQs, novels, and NovelChat.",
+      "type": "object",
+      "properties": {
+        "bookId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "translatorName": { "type": "string", "maxLength": 100 },
+        "synopsis": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "coverUrl": { "type": "string", "maxLength": 400000 },
+        "workType": { "type": "string", "enum": ["livro", "manga", "manhwa", "webtoon", "hq", "novel", "novelchat"] },
+        "genres": { "type": "array" },
+        "customTags": { "type": "array" },
+        "bookStatus": { "type": "string", "enum": ["completa", "em_andamento"] },
+        "moderationStatus": { "type": "string", "enum": ["aprovado", "pendente", "suspenso"] },
+        "suspensionReason": { "type": "string", "maxLength": 300 },
+        "isAdminAuthor": { "type": "boolean" },
+        "scheduleFrequency": { "type": "string", "enum": ["manual", "diaria", "dia_sim_dia_nao", "semanal", "quinzenal"] },
+        "schedulePaused": { "type": "boolean" },
+        "totalChapters": { "type": "number" },
+        "totalVolumes": { "type": "number" },
+        "readsCount": { "type": "number" },
+        "earlyAccess": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bookId", "authorId", "title", "authorName", "synopsis", "genres", "bookStatus", "moderationStatus", "isAdminAuthor", "scheduleFrequency", "schedulePaused", "totalChapters", "totalVolumes", "readsCount", "earlyAccess", "createdAt", "updatedAt"]
+    },
+    "Chapter": {
+      "title": "Chapter",
+      "description": "Individual chapter (PDF, comic image pages, book text, or NovelChat).",
+      "type": "object",
+      "properties": {
+        "chapterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "chapterNumber": { "type": "number" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "pdfUrl": { "type": "string", "maxLength": 1000 },
+        "imageUrls": { "type": "array" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "fileSizeBytes": { "type": "number" },
+        "pageCount": { "type": "number" },
+        "readingMode": { "type": "string", "enum": ["pagina", "rolagem"] },
+        "readingDirection": { "type": "string", "enum": ["ltr", "rtl", "vertical"] },
+        "publishStatus": { "type": "string", "enum": ["agendado", "publicado", "falhou", "pausado"] },
+        "scheduledAt": { "type": "string", "maxLength": 64 },
+        "notifyFollowers": { "type": "boolean" },
+        "sampleText": { "type": "string", "maxLength": 120000 },
+        "chatMessages": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["chapterId", "bookId", "authorId", "chapterNumber", "title", "fileName", "fileSizeBytes", "pageCount", "readingMode", "publishStatus", "notifyFollowers", "createdAt", "updatedAt"]
+    },
+    "Volume": {
+      "title": "Volume",
+      "description": "Grouped volume belonging to a work, ordered numerically.",
+      "type": "object",
+      "properties": {
+        "volumeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "volumeNumber": { "type": "number" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "coverUrl": { "type": "string", "maxLength": 400000 },
+        "pdfUrl": { "type": "string", "maxLength": 1000 },
+        "imageUrls": { "type": "array" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "fileSizeBytes": { "type": "number" },
+        "pageCount": { "type": "number" },
+        "includedChapters": { "type": "string", "maxLength": 120 },
+        "readingMode": { "type": "string", "enum": ["pagina", "rolagem"] },
+        "readingDirection": { "type": "string", "enum": ["ltr", "rtl", "vertical"] },
+        "publishStatus": { "type": "string", "enum": ["agendado", "publicado", "falhou", "pausado"] },
+        "scheduledAt": { "type": "string", "maxLength": 64 },
+        "notifyFollowers": { "type": "boolean" },
+        "sampleText": { "type": "string", "maxLength": 120000 },
+        "chatMessages": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["volumeId", "bookId", "authorId", "volumeNumber", "title", "fileName", "fileSizeBytes", "pageCount", "readingMode", "publishStatus", "notifyFollowers", "createdAt", "updatedAt"]
+    },
+    "BookComment": {
+      "title": "BookComment",
+      "description": "Public comment or reply left on a published work, chapter, or volume.",
+      "type": "object",
+      "properties": {
+        "commentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorPhotoUrl": { "type": "string", "maxLength": 1000 },
+        "authorOrigin": { "type": "string", "maxLength": 100 },
+        "authorLocation": { "type": "string", "maxLength": 100 },
+        "parentCommentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "replyToAuthorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "unitId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "unitTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "likesCount": { "type": "number" },
+        "likedBy": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["commentId", "bookId", "userId", "authorName", "text", "likesCount", "createdAt"]
+    },
+    "CommunityMessage": {
+      "title": "CommunityMessage",
+      "description": "Public message in the KomaFolio community server rooms.",
+      "type": "object",
+      "properties": {
+        "messageId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channel": { "type": "string", "enum": ["geral", "recomendacoes", "mangas_hqs", "novelchat", "criadores"] },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorPhotoUrl": { "type": "string", "maxLength": 1000 },
+        "authorRole": { "type": "string", "enum": ["leitor", "autor", "admin"] },
+        "authorOrigin": { "type": "string", "maxLength": 100 },
+        "authorLocation": { "type": "string", "maxLength": 100 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["messageId", "channel", "userId", "authorName", "authorRole", "text", "createdAt"]
+    },
+    "ReadProgress": {
+      "title": "ReadProgress",
+      "description": "Automatic real-time reading position across page, chapter, volume, and scroll offset.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "chapterId": { "type": "string", "maxLength": 128 },
+        "volumeId": { "type": "string", "maxLength": 128 },
+        "unitLabel": { "type": "string", "maxLength": 120 },
+        "currentPage": { "type": "number" },
+        "totalPages": { "type": "number" },
+        "percent": { "type": "number" },
+        "scrollOffset": { "type": "number" },
+        "favorite": { "type": "boolean" },
+        "bookmarks": { "type": "array" },
+        "completedUnitIds": { "type": "array" },
+        "lastReadAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "bookId", "title", "currentPage", "totalPages", "percent", "scrollOffset", "favorite", "lastReadAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User notification inbox in Brazilian Portuguese.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["publicacao", "moderacao", "assinatura", "agendamento"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "title", "message", "read", "createdAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "Content moderation report submitted by authenticated readers.",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reason": { "type": "string", "minLength": 5, "maxLength": 400 },
+        "status": { "type": "string", "enum": ["aberta", "resolvida"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reportId", "bookId", "bookTitle", "reporterId", "reason", "status", "createdAt"]
+    },
+    "AdminLog": {
+      "title": "AdminLog",
+      "description": "Immutable administrative audit trail.",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adminId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adminEmail": { "type": "string", "maxLength": 160 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "target": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["logId", "adminId", "adminEmail", "action", "target", "createdAt"]
+    },
+    "GenreCatalog": {
+      "title": "GenreCatalog",
+      "description": "Managed literary genres available in KomaFolio.",
+      "type": "object",
+      "properties": {
+        "genreId": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["genreId", "name", "active", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Private user profile, bio, location, and preferences."
+    },
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public author and reader profile without PII."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Delegated administrators authorized by root admin."
+    },
+    "/books/{bookId}": {
+      "schema": { "$ref": "#/entities/Book" },
+      "description": "Works catalog (Books, Mangás, Webtoons, Manhwas, HQs, Novels, NovelChat)."
+    },
+    "/books/{bookId}/chapters/{chapterId}": {
+      "schema": { "$ref": "#/entities/Chapter" },
+      "description": "Chapters belonging to a work."
+    },
+    "/books/{bookId}/volumes/{volumeId}": {
+      "schema": { "$ref": "#/entities/Volume" },
+      "description": "Grouped volumes belonging to a work."
+    },
+    "/books/{bookId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/BookComment" },
+      "description": "Public comments on published works."
+    },
+    "/communityMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/CommunityMessage" },
+      "description": "Public community server rooms for all KomaFolio members."
+    },
+    "/users/{userId}/readProgress/{bookId}": {
+      "schema": { "$ref": "#/entities/ReadProgress" },
+      "description": "Automatic real-time reading position and bookmarks."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "User notification inbox."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Reader moderation reports."
+    },
+    "/adminLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminLog" },
+      "description": "Administrator activity audit logs."
+    },
+    "/genres/{genreId}": {
+      "schema": { "$ref": "#/entities/GenreCatalog" },
+      "description": "Platform genres managed by administrators."
+    }
+  }
+}
